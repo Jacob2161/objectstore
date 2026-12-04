@@ -10,6 +10,8 @@ import (
 	"runtime"
 )
 
+const nonblock = 0
+
 // errUnsupported means the system has no flock, which the store locks
 // directories with.
 var errUnsupported = errors.New("not supported on " + runtime.GOOS)

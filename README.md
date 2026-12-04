@@ -15,8 +15,15 @@ go get github.com/jacob2161/objectstore
 |---|---|
 | `objectstore` | The `Store` interface, `TestBucket`, and error classification |
 | `objectstore/s3store` | AWS S3, Cloudflare R2, and Google Cloud Storage (S3-compatible endpoint), on aws-sdk-go-v2 |
-| `objectstore/filestore` | A local directory on Unix-like systems, for development and tests, with atomic, durable writes |
+| `objectstore/filestore` | Filesystem storage on Unix-like systems with atomic, durable writes |
 | `objectstore/objectstoretest` | Conformance checks every implementation passes |
+
+For removable storage, use `filestore.NewDirectoryStore`. Supply a function
+that opens the configured directory with `os.OpenRoot`, verifies the expected
+identity through that handle, and returns it. On failure, close the handle
+and return an error. The store owns a successful handle and uses it for one
+operation. Its filesystem must support directory locks, hard links, atomic
+rename and directory sync. Reserve the directory for the store.
 
 ## Usage
 
