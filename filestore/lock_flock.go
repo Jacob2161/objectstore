@@ -11,6 +11,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+const nonblock = unix.O_NONBLOCK
+
 // lockPollInterval is how often a lock wait tries again.
 const lockPollInterval = 5 * time.Millisecond
 

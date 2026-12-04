@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.0
+
+- Store objects in a verified filesystem directory with streamed reads and writes,
+  conditional updates and ordered prefix listings.
+
 ## v0.3.0 (2026-11-28)
 
 - Requires Go 1.27, the newest Go release; Go 1.26 is no longer
