@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.2
+
+- Allow an upload to finish while its temporary file is being cleaned up.
+
 ## v0.4.1
 
 - Reclaim abandoned upload files while concurrent uploads are streaming.
