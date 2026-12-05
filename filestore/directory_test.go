@@ -261,3 +261,34 @@ func BenchmarkDirectoryList(b *testing.B) {
 		})
 	}
 }
+
+func TestCleanUploads(t *testing.T) {
+	disk := t.TempDir()
+	root, err := os.OpenRoot(disk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	name := ".upload-" + strings.Repeat("A", 26)
+	file, err := createUpload(t.Context(), root, name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	store := directoryStore(t, disk)
+	if err := store.CleanUploads(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := root.Stat(name); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CleanUploads(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := root.Stat(name); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("abandoned upload: %v", err)
+	}
+}
