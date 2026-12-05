@@ -218,7 +218,12 @@ func cleanUpload(root *os.Root, name string) error {
 	if err != nil || !locked {
 		return err
 	}
-	return root.Remove(name)
+	err = root.Remove(name)
+	if errors.Is(err, os.ErrNotExist) {
+		// The writer can unlink its staging file between open and flock.
+		return nil
+	}
+	return err
 }
 
 type contextReader struct {
