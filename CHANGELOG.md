@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.4.1
+
+- Reclaim abandoned upload files while concurrent uploads are streaming.
+
 ## v0.4.0
 
 - Store objects in a verified filesystem directory with streamed reads and writes,

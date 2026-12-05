@@ -19,3 +19,5 @@ var errUnsupported = errors.New("not supported on " + runtime.GOOS)
 func lockDirectory(context.Context, *os.File) error { return errUnsupported }
 
 func directoryNotEmpty(err error) bool { return errors.Is(err, fs.ErrExist) }
+
+func tryUploadLock(*os.File) (bool, error) { return false, errUnsupported }

@@ -60,10 +60,11 @@ func (s *DirectoryStore) write(ctx context.Context, key string, body io.ReadSeek
 	// Stage in the root so independent uploads stream concurrently. The root
 	// lock protects only the condition check, directory creation and commit.
 	tmp := ".upload-" + rand.Text()
-	file, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	file, err := createUpload(ctx, root, tmp)
 	if err != nil {
 		return "", err
 	}
+	defer file.Close()
 	defer root.Remove(tmp)
 	var destination io.Writer = file
 	hash := sha256.New()
@@ -85,7 +86,7 @@ func (s *DirectoryStore) write(ctx context.Context, key string, body io.ReadSeek
 	if err == nil {
 		err = file.Sync()
 	}
-	if err := errors.Join(err, file.Close()); err != nil {
+	if err != nil {
 		return "", err
 	}
 
@@ -142,6 +143,82 @@ func (s *DirectoryStore) write(ctx context.Context, key string, body io.ReadSeek
 		return hex.EncodeToString(hash.Sum(nil)), nil
 	}
 	return "", nil
+}
+
+// createUpload makes the staging file and locks it before a cleaner can open it.
+func createUpload(ctx context.Context, root *os.Root, name string) (*os.File, error) {
+	lock, err := lockRoot(ctx, root)
+	if err != nil {
+		return nil, err
+	}
+	defer lock.Close()
+	file, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err := lockDirectory(ctx, file); err != nil {
+		return nil, errors.Join(err, root.Remove(name), file.Close())
+	}
+	return file, nil
+}
+
+// CleanUploads removes abandoned staging files in the store's private directory.
+// Active writers keep an exclusive file lock until publication or rollback.
+func (s *DirectoryStore) CleanUploads(ctx context.Context) error {
+	root, err := s.open()
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	lock, err := lockRoot(ctx, root)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	for {
+		names, err := lock.Readdirnames(128)
+		for _, name := range names {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			suffix, ok := strings.CutPrefix(name, ".upload-")
+			if !ok || len(suffix) < 26 || strings.Trim(suffix, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567") != "" {
+				continue
+			}
+			if err := cleanUpload(root, name); err != nil {
+				return err
+			}
+		}
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+func cleanUpload(root *os.Root, name string) error {
+	info, err := root.Lstat(name)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil || !info.Mode().IsRegular() {
+		return err
+	}
+	file, err := root.OpenFile(name, os.O_RDONLY|nonblock, 0)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	locked, err := tryUploadLock(file)
+	if err != nil || !locked {
+		return err
+	}
+	return root.Remove(name)
 }
 
 type contextReader struct {
